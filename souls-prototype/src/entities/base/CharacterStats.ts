@@ -16,7 +16,9 @@ export class CharacterStats {
     // ==========================================
     public name: string;
     public charClass: CharacterClass;
+    public modelUrl: string;
     public level: number = 1;
+
 
     public currentExp: number = 0;
     public maxExp: number = 100;
@@ -42,6 +44,8 @@ export class CharacterStats {
     constructor(
         name: string,
         charClass: CharacterClass,
+        modelUrl: string,
+        // ВИДАЛЕНО modelUrl: string звідси, залишені тільки цифри
         baseStats: { str: number, agi: number, hp: number, end: number, spr: number, res: number, fai: number }
     ) {
         this.name = name;
@@ -58,6 +62,7 @@ export class CharacterStats {
         this.currentHp = 100 + (this._health * 15);
         this.currentMp = 50 + (this._spirit * 10);
         this.currentStamina = 80 + (this._endurance * 5);
+        this.modelUrl = modelUrl;
     }
 
     // --- Геттери та сеттери атрибутів ---

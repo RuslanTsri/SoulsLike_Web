@@ -2,14 +2,11 @@ import { CharacterStats, CharacterClass } from "../base/CharacterStats";
 
 export class Rogue extends CharacterStats {
     constructor(name: string) {
-        super(name, CharacterClass.Rogue, {
-            str: 1,
-            hp: 1,
-            agi: 11, // Базова 1 + 10
-            end: 11, // Базова 1 + 10
-            spr: 1,
-            res: 11, // Базова 1 + 10
-            fai: 1
-        });
+        super(
+            name,
+            CharacterClass.Warrior,
+            "Mannequin", // 3-й аргумент: ШЛЯХ
+            { str: 1, agi: 11, hp: 1, end: 11, spr: 1, res: 11, fai: 1 }
+        );
     }
 }

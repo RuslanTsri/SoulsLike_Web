@@ -1,11 +1,5 @@
 import {
-    Engine,
-    Scene,
-    Vector3,
-    HemisphericLight,
-    Color4,
-    RecastJSPlugin,
-    Mesh,
+    Engine, Scene, Vector3, HemisphericLight, Color4, RecastJSPlugin, Mesh, ArcRotateCamera
 } from "@babylonjs/core";
 import { Player } from "../entities/player/Player";
 import { InputManager } from "./InputManager";
@@ -17,17 +11,18 @@ import { Enemy } from "../entities/npc/Enemy";
 import { CameraManager } from "./CameraManager";
 import { Damage, DamageType } from "../entities/player/Damage/Damage";
 import { EventManager } from "./EventManager";
-import { AssetManager } from "./AssetManager"; // ІМПОРТУЄМО МЕНЕДЖЕР
-
+import { AssetManager } from "./AssetManager";
+import { MenuManager } from "./MenuManager";
+import { CharacterSelectScreen } from "../screens/CharacterSelectScreen";
+import { CharacterStats } from "../entities/base/CharacterStats";
 
 export class Game {
     private engine: Engine;
-    private scene: Scene;
+    public scene: Scene;
 
     public player!: Player;
     private inputManager: InputManager;
     private ui!: UIManager;
-
     private cameraManager!: CameraManager;
 
     private enemies: Enemy[] = [];
@@ -35,57 +30,80 @@ export class Game {
     private hasHitThisAttack = false;
     public navPlugin!: RecastJSPlugin;
 
+    // Збережені персонажі гравця
+    private myCharacters: CharacterStats[] = [];
+
     constructor(canvas: HTMLCanvasElement) {
         this.engine = new Engine(canvas, true);
         this.scene = new Scene(this.engine);
-        this.scene.clearColor = new Color4(1, 1, 1, 1);
+        this.scene.clearColor = new Color4(0, 0, 0, 1); // Чорний фон для меню
 
         this.inputManager = new InputManager();
-
-        // 1. Ініціалізуємо AssetManager
         AssetManager.init(this.scene);
 
-        // 2. Запускаємо асинхронне завантаження та старт гри
-        this.startGame();
+        // Камера для меню та екрану вибору
+        new ArcRotateCamera("MenuCamera", Math.PI / 2, Math.PI / 2.5, 6, Vector3.Zero(), this.scene);
+        // Світло для меню
+        const menuLight = new HemisphericLight("MenuLight", new Vector3(0, 1, 0), this.scene);
+        menuLight.intensity = 1.2;
+
+        this.engine.runRenderLoop(() => {
+            this.scene.render();
+        });
+
+        // Завантажуємо ассети ДО показу меню, щоб уникнути фризів при створенні персонажа
+        this.preloadAssets().then(() => {
+            this.startMenuFlow();
+        });
+    }
+    private async preloadAssets() {
+        console.log("⏳ Прелоад ассетів...");
+        await AssetManager.loadAsset("PlayerModel", "/models/", "Base_Model_New.glb");
+        await AssetManager.loadAsset("RustySword", "/models/weapon/one_hand_swords/", "default_sword.glb");
+        await AssetManager.loadAsset("Mannequin", "/models/", "Mannequin_F.glb");
     }
 
-    // НОВИЙ МЕТОД: Послідовне завантаження гри
-    private async startGame() {
-        console.log("🚀 Початок загрузки гри...");
+    private startMenuFlow() {
+        const menuManager = new MenuManager();
+
+        menuManager.showIntro(() => {
+            menuManager.showMainMenu(() => {
+                const charScreen = new CharacterSelectScreen(this.scene, (selectedChar) => {
+                    this.startGameplay(selectedChar);
+                });
+                charScreen.init(this.myCharacters);
+            });
+        });
+    }
+    private async startGameplay(selectedCharacter: CharacterStats) {
+        console.log(`⚔️ Початок гри за: ${selectedCharacter.name} (${selectedCharacter.charClass})`);
+
+        // Очищаємо сцену від об'єктів меню (світло та камеру меню)
+        this.scene.meshes.forEach(m => m.dispose());
+        this.scene.lights.forEach(l => l.dispose());
+        this.scene.cameras.forEach(c => c.dispose());
+
+        this.scene.clearColor = new Color4(1, 1, 1, 1); // Колір арени
 
         this.setupEnvironment();
 
-        // ==========================================
-        // 3. ЗАВАНТАЖУЄМО ВСІ АССЕТИ
-        // ==========================================
-        // Завантажуємо базову модель (геометрія + базові рухи, наприклад, з UAL 1)
-        await AssetManager.loadAsset("PlayerModel", "./models/", "Base_Model_New.glb");
-
-        // Завантажуємо пак з бойовкою (анімації звідси додадуться до загального пулу)
-
-        await AssetManager.loadAsset(
-            "RustySword",
-            "./models/weapon/one_hand_swords/", // шлях від папки public
-            "default_sword.glb"               // назва файлу
-        );
-        // 4. Створюємо гравця ТІЛЬКИ ПІСЛЯ завантаження ВСІХ ассетів
         this.player = new Player(this.scene, this.inputManager);
+        this.player.stats = selectedCharacter; // Присвоюємо обрані стати гравцю
+
         this.cameraManager = new CameraManager(this.scene, this.engine, this.player);
         this.ui = new UIManager(this.player);
 
         this.setupTargeting();
         this.setupEvents();
 
-        // 5. Будуємо NavMesh і спавнимо ворогів
         await this.initNavMesh();
 
-        console.log("🗺️ NavMesh запечено! Спавнимо ворогів...");
         this.addEnemy("Dummy", new Vector3(35, 1, 35));
         this.addEnemy("Dummy", new Vector3(40, 1, 38));
 
-        // 6. Запускаємо ігровий цикл
         this.startLoop();
     }
+    // НОВИЙ МЕТОД: Послідовне завантаження гри
 
     private async initNavMesh() {
         const recastInstance = await (recast as any).call(window);
@@ -301,4 +319,5 @@ export class Game {
             this.scene.render();
         });
     }
+
 }
