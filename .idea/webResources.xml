@@ -6,6 +6,16 @@
         <entryData>
           <resourceRoots>
             <path value="file://$PROJECT_DIR$/souls-prototype/src/assets" />
+            <path value="file://$PROJECT_DIR$/voidborn_game/src/app/states" />
+            <path value="file://$PROJECT_DIR$/voidborn_game/src/core/events" />
+            <path value="file://$PROJECT_DIR$/voidborn_game/src/core/ecs" />
+            <path value="file://$PROJECT_DIR$/voidborn_game/src/core/services" />
+            <path value="file://$PROJECT_DIR$/voidborn_game/src/core/config" />
+            <path value="file://$PROJECT_DIR$/voidborn_game/src/ui/screens" />
+            <path value="file://$PROJECT_DIR$/voidborn_game/src/gameplay/components" />
+            <path value="file://$PROJECT_DIR$/voidborn_game/src/gameplay/data" />
+            <path value="file://$PROJECT_DIR$/voidborn_game/src/gameplay/factories" />
+            <path value="file://$PROJECT_DIR$/voidborn_game/src/gameplay/systems" />
           </resourceRoots>
         </entryData>
       </entry>
