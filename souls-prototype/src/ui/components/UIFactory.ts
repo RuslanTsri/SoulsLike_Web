@@ -5,6 +5,8 @@ export class UIFactory {
     // Вкажи правильний шлях до твого нового спрайтшита
     private static SPRITESHEET_URL = "/src/assets/ui/spritesheet.jpg";
 
+
+
     // Створення готичного тексту
     public static createText(text: string, size: number = 24, color: string = "#d4af37"): GUI.TextBlock {
         const tb = new GUI.TextBlock();
@@ -17,7 +19,7 @@ export class UIFactory {
         return tb;
     }
 
-    // Створення кам'яної кнопки
+    // Створення кам'яної кнопки (для звичайних списків)
     public static createStoneButton(text: string, onClick: () => void, width: string = "300px", height: string = "65px"): GUI.Container {
         const container = new GUI.Container();
         container.width = width;
@@ -28,11 +30,11 @@ export class UIFactory {
         // Фонове зображення (вирізаємо зі спрайтшита)
         const bgImage = new GUI.Image("btnBg", this.SPRITESHEET_URL);
 
-        // ⚠️ ВАЖЛИВО: Заміни ці координати на ті, де знаходиться твій "кам'яний брусок" у файлі spritesheet.jpg
-        bgImage.sourceLeft = 0;   // X координата початку кнопки на картинці
-        bgImage.sourceTop = 0;    // Y координата початку кнопки
-        bgImage.sourceWidth = 200; // Ширина кнопки на картинці
-        bgImage.sourceHeight = 50; // Висота кнопки на картинці
+        // Координати кнопки на spritesheet.jpg
+        bgImage.sourceLeft = 0;
+        bgImage.sourceTop = 0;
+        bgImage.sourceWidth = 200;
+        bgImage.sourceHeight = 50;
         bgImage.stretch = GUI.Image.STRETCH_FILL;
 
         container.addControl(bgImage);
@@ -68,5 +70,71 @@ export class UIFactory {
         rect.color = "#4a4a4a"; // Колір рамки
         rect.background = "rgba(10, 10, 10, 0.85)"; // Темний напівпрозорий фон
         return rect;
+    }
+
+    // НОВИЙ МЕТОД: Створення квадратної іконки-слота для горизонтального меню
+    public static createIconItem(text: string, onClick: () => void, onEnter: () => void, onOut: () => void): GUI.Rectangle {
+        const container = new GUI.Rectangle();
+        container.width = "70px";
+        container.height = "70px";
+        container.thickness = 2;
+        container.color = "#4a4a4a"; // Сіра рамка за замовчуванням
+        container.background = "rgba(20, 20, 20, 0.8)";
+        container.isPointerBlocker = true;
+
+        // Поки немає спрайтів для іконок, юзаємо текст/символи.
+        // Згодом замінимо на GUI.Image зі spritesheet.jpg
+        const label = this.createText(text, 30, "#e0e0e0");
+        container.addControl(label);
+
+        // Анімації наведення (Hover) - Підсвічує слот і оновлює текст
+        container.onPointerEnterObservable.add(() => {
+            container.color = "#d4af37"; // Золота рамка при наведенні
+            container.background = "rgba(50, 50, 50, 0.9)";
+            onEnter(); // Викликаємо зміну тексту опису
+        });
+
+        container.onPointerOutObservable.add(() => {
+            container.color = "#4a4a4a"; // Повертаємо сіру рамку
+            container.background = "rgba(20, 20, 20, 0.8)";
+            onOut(); // Повертаємо стандартний текст
+        });
+
+        container.onPointerClickObservable.add(onClick);
+
+        return container;
+    }
+    public static createImageIconItem(imageUrl: string, onClick: () => void, onEnter: () => void, onOut: () => void): GUI.Rectangle {
+        const container = new GUI.Rectangle();
+        container.width = "70px";
+        container.height = "70px";
+        container.thickness = 2;
+        container.color = "#4a4a4a"; // Сіра рамка за замовчуванням
+        container.background = "rgba(20, 20, 20, 0.8)";
+        container.isPointerBlocker = true;
+
+        // Додаємо картинку замість тексту
+        const iconImage = new GUI.Image("icon", imageUrl);
+        iconImage.width = "100%";  // Зменшуємо до 80%, щоб картинка не прилипала до рамок
+        iconImage.height = "100%";
+        iconImage.stretch = GUI.Image.STRETCH_UNIFORM; // Зберігає пропорції
+        container.addControl(iconImage);
+
+        // Анімації наведення (Hover)
+        container.onPointerEnterObservable.add(() => {
+            container.color = "#d4af37"; // Золота рамка при наведенні
+            container.background = "rgba(50, 50, 50, 0.9)";
+            onEnter();
+        });
+
+        container.onPointerOutObservable.add(() => {
+            container.color = "#4a4a4a"; // Повертаємо сіру рамку
+            container.background = "rgba(20, 20, 20, 0.8)";
+            onOut();
+        });
+
+        container.onPointerClickObservable.add(onClick);
+
+        return container;
     }
 }

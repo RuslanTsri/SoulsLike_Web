@@ -1,6 +1,8 @@
+// src/core/Game.ts
 import {
-    Engine, Scene, Vector3, HemisphericLight, Color4, RecastJSPlugin, Mesh, ArcRotateCamera
+    Engine, Scene, Vector3, HemisphericLight, Color4, RecastJSPlugin, Mesh, ArcRotateCamera, KeyboardEventTypes
 } from "@babylonjs/core";
+import * as GUI from "@babylonjs/gui";
 import { Player } from "../entities/player/Player";
 import { InputManager } from "./InputManager";
 import { Arena } from "../world/Arena";
@@ -15,6 +17,9 @@ import { AssetManager } from "./AssetManager";
 import { MenuManager } from "./MenuManager";
 import { CharacterSelectScreen } from "../screens/CharacterSelectScreen";
 import { CharacterStats } from "../entities/base/CharacterStats";
+import { PauseMenu } from "../screens/PauseMenu";
+import { InventoryUI } from "../screens/InventoryUI"; // Імпорт нового UI
+import { StatsUI } from "../screens/StatsUI";
 
 export class Game {
     private engine: Engine;
@@ -30,20 +35,23 @@ export class Game {
     private hasHitThisAttack = false;
     public navPlugin!: RecastJSPlugin;
 
-    // Збережені персонажі гравця
     private myCharacters: CharacterStats[] = [];
+
+    // Пауза та Інтерфейси
+    public isPaused: boolean = false;
+    private pauseMenu!: PauseMenu;
+    private inventoryUI!: InventoryUI; // Додано InventoryUI
+    private statsUI!: StatsUI;
 
     constructor(canvas: HTMLCanvasElement) {
         this.engine = new Engine(canvas, true);
         this.scene = new Scene(this.engine);
-        this.scene.clearColor = new Color4(0, 0, 0, 1); // Чорний фон для меню
+        this.scene.clearColor = new Color4(0, 0, 0, 1);
 
         this.inputManager = new InputManager();
         AssetManager.init(this.scene);
 
-        // Камера для меню та екрану вибору
         new ArcRotateCamera("MenuCamera", Math.PI / 2, Math.PI / 2.5, 6, Vector3.Zero(), this.scene);
-        // Світло для меню
         const menuLight = new HemisphericLight("MenuLight", new Vector3(0, 1, 0), this.scene);
         menuLight.intensity = 1.2;
 
@@ -51,11 +59,11 @@ export class Game {
             this.scene.render();
         });
 
-        // Завантажуємо ассети ДО показу меню, щоб уникнути фризів при створенні персонажа
         this.preloadAssets().then(() => {
             this.startMenuFlow();
         });
     }
+
     private async preloadAssets() {
         console.log("⏳ Прелоад ассетів...");
         await AssetManager.loadAsset("PlayerModel", "/models/", "Base_Model_New.glb");
@@ -75,23 +83,53 @@ export class Game {
             });
         });
     }
+
     private async startGameplay(selectedCharacter: CharacterStats) {
         console.log(`⚔️ Початок гри за: ${selectedCharacter.name} (${selectedCharacter.charClass})`);
 
-        // Очищаємо сцену від об'єктів меню (світло та камеру меню)
         this.scene.meshes.forEach(m => m.dispose());
         this.scene.lights.forEach(l => l.dispose());
         this.scene.cameras.forEach(c => c.dispose());
 
-        this.scene.clearColor = new Color4(1, 1, 1, 1); // Колір арени
+        this.scene.clearColor = new Color4(1, 1, 1, 1);
 
         this.setupEnvironment();
 
         this.player = new Player(this.scene, this.inputManager);
-        this.player.stats = selectedCharacter; // Присвоюємо обрані стати гравцю
+        this.player.stats = selectedCharacter;
 
         this.cameraManager = new CameraManager(this.scene, this.engine, this.player);
         this.ui = new UIManager(this.player);
+
+        // Ініціалізація інтерфейсів
+        const pauseAdt = GUI.AdvancedDynamicTexture.CreateFullscreenUI("PauseUI");
+        this.pauseMenu = new PauseMenu(pauseAdt);
+
+        this.inventoryUI = new InventoryUI();
+        this.inventoryUI.init(); // Генеруємо DOM елементи
+        this.statsUI = new StatsUI();
+        this.statsUI.init(); // Генеруємо DOM для статів
+
+        // Обробник клавіш (ESC та I)
+        this.scene.onKeyboardObservable.add((kbInfo) => {
+            if (kbInfo.type === KeyboardEventTypes.KEYDOWN) {
+                if (kbInfo.event.code === "Escape") {
+                    // Якщо відкритий інвентар - закриваємо його, інакше викликаємо меню паузи
+                    if (this.inventoryUI.isVisible) {
+                        this.toggleInventory();
+                    } else {
+                        this.togglePause();
+                    }
+                }
+
+                if (kbInfo.event.code === "KeyI") {
+                    // Клавіша I (Ш) відкриває/закриває інвентар
+                    if (!this.isPaused || this.inventoryUI.isVisible) {
+                        this.toggleInventory();
+                    }
+                }
+            }
+        });
 
         this.setupTargeting();
         this.setupEvents();
@@ -103,7 +141,57 @@ export class Game {
 
         this.startLoop();
     }
-    // НОВИЙ МЕТОД: Послідовне завантаження гри
+
+    private togglePause() {
+        this.isPaused = !this.isPaused;
+
+        if (this.isPaused) {
+            this.engine.exitPointerlock();
+            this.pauseMenu.show(
+                () => this.togglePause(), // Відновити
+                () => this.toggleInventory(), // Інвентар
+                () => this.toggleStats(), // Характеристики
+                () => window.location.reload() // Вихід
+            );
+        } else {
+            this.pauseMenu.hide();
+        }
+    }
+    private toggleStats() {
+        if (this.statsUI.isVisible) {
+            this.statsUI.hide();
+            this.isPaused = false;
+            this.togglePause(); // Повертаємось у меню паузи
+        } else {
+            this.pauseMenu.hide();
+            this.statsUI.show(() => {
+                this.toggleStats();
+            });
+            this.isPaused = true;
+            this.engine.exitPointerlock();
+        }
+    }
+    private toggleInventory() {
+        if (this.inventoryUI.isVisible) {
+            this.inventoryUI.hide();
+
+            // Після закриття інвентарю перевіряємо, звідки ми його відкрили.
+            // Поки що просто повертаємося до гри (знімаємо паузу).
+            this.isPaused = false;
+
+        } else {
+            // Відкриваємо інвентар
+            this.inventoryUI.show(() => {
+                // Цей код виконається, коли гравець натисне кнопку "X" в інвентарі
+                this.toggleInventory();
+
+                // Якщо ми викликали інвентар з меню паузи, можемо повернутися туди
+                // this.togglePause();
+            });
+            this.isPaused = true;
+            this.engine.exitPointerlock();
+        }
+    }
 
     private async initNavMesh() {
         const recastInstance = await (recast as any).call(window);
@@ -139,16 +227,11 @@ export class Game {
     }
 
     private respawnPlayer(): void {
-        console.log("🔄 Респавн гравця...");
-
         this.player.isDead = false;
         this.player.stats.currentHp = this.player.stats.maxHp;
-
         this.player.mesh.position = new Vector3(0, 1, 0);
-
         this.player.mesh.setEnabled(true);
         this.player.mesh.isVisible = false;
-
         this.ui.update();
 
         for (const enemy of this.enemies) {
@@ -175,7 +258,6 @@ export class Game {
     private setupEnvironment(): void {
         const light = new HemisphericLight("light", new Vector3(0, 1, 0), this.scene);
         light.intensity = 0.7;
-
         new Arena(this.scene);
     }
 
@@ -184,8 +266,6 @@ export class Game {
             if (this.currentTarget) {
                 this.currentTarget.setTargeted(false);
                 this.currentTarget = null;
-
-                // НОВЕ: Кажемо гравцю, що ціль втрачено (перехід у звичайний рух)
                 this.player.isTargeting = false;
             } else {
                 let bestTarget: Enemy | null = null;
@@ -212,12 +292,9 @@ export class Game {
                 this.currentTarget = bestTarget;
                 if (this.currentTarget) {
                     this.currentTarget.setTargeted(true);
-
-                    // НОВЕ: Кажемо гравцю, що ціль захоплено (вмикаємо бойову ходьбу!)
                     this.player.isTargeting = true;
                 }
             }
-
             this.cameraManager.setLockTarget(this.currentTarget);
         };
 
@@ -245,17 +322,16 @@ export class Game {
             this.currentTarget = validTargets[nextIndex];
             this.currentTarget.setTargeted(true);
 
-            // Тут isTargeting вже true, тому міняти його не треба
-
             this.cameraManager.setLockTarget(this.currentTarget);
         };
     }
 
     private startLoop() {
-        // Зберігаємо номер удару, щоб знати, коли скидати хітбокс
-        let lastStep = -1
+        let lastStep = -1;
 
         this.scene.onBeforeRenderObservable.add(() => {
+            if (this.isPaused) return;
+
             const deltaTime = this.engine.getDeltaTime();
 
             this.cameraManager.update();
@@ -266,20 +342,14 @@ export class Game {
                 enemy.update(this.player, deltaTime);
             }
 
-            // ==========================================
-            // ЛОГІКА НАНЕСЕННЯ ШКОДИ (ПІД КОМБО)
-            // ==========================================
             if (this.player.isAttacking) {
-                // Скидаємо хітбокс, якщо перейшли до наступного удару в серії
                 if (lastStep !== this.player.comboStep) {
                     this.hasHitThisAttack = false;
                     lastStep = this.player.comboStep;
-                    console.log(`🎯 Новий хітбокс для удару №${lastStep}`);
                 }
 
                 for (const enemy of this.enemies) {
                     if (!enemy.isDead && !this.hasHitThisAttack) {
-                        // Перевіряємо зіткнення меча з ворогом
                         if (this.player.weapon.mesh.intersectsMesh(enemy.mesh, true)) {
                             this.hasHitThisAttack = true;
 
@@ -307,17 +377,11 @@ export class Game {
                 lastStep = -1;
             }
 
-            // ЗОНА ЛАВИ (залишаємо без змін)
             const lava = this.scene.getMeshByName("LavaZone");
             if (lava && this.player.mesh.intersectsMesh(lava, false)) {
                 const pushDir = this.player.mesh.position.subtract(lava.position).normalize();
                 this.player.takeDamage(new Damage(1, DamageType.PHYSICAL, pushDir, 0.05));
             }
         });
-
-        this.engine.runRenderLoop(() => {
-            this.scene.render();
-        });
     }
-
 }
