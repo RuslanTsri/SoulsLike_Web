@@ -8,6 +8,7 @@ import { Rogue } from "../entities/classes/Rogue";
 import { Mage } from "../entities/classes/Mage";
 import { UIFactory } from "../ui/components/UIFactory"; // Наша нова фабрика
 import { MaterialFactory } from "../core/MaterialFactory";
+import { SaveManager } from "../core/SaveManager";
 
 export class CharacterSelectScreen {
     private scene: Scene;
@@ -180,6 +181,7 @@ export class CharacterSelectScreen {
 
             this.characters.push(newChar);
             this.selectedIndex = this.characters.length - 1;
+            SaveManager.saveCharacters(this.characters);
             this.showMainLayout();
         }, "300px", "60px"));
 

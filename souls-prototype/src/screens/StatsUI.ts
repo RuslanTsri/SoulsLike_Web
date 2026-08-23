@@ -1,4 +1,5 @@
-// src/ui/screens/StatsUI.ts
+// src/screens/StatsUI.ts
+import { CharacterStats } from "../entities/base/CharacterStats";
 
 export class StatsUI {
     public isVisible: boolean = false;
@@ -24,7 +25,7 @@ export class StatsUI {
                 .stats-overlay {
                     position: fixed;
                     top: 0; left: 0; width: 100%; height: 100%;
-                    background: rgba(0, 0, 0, 0.85); /* Темніший фон для фокусу на статах */
+                    background: rgba(0, 0, 0, 0.85);
                     display: flex;
                     justify-content: center;
                     align-items: center;
@@ -62,7 +63,7 @@ export class StatsUI {
                     cursor: pointer;
                     transition: 0.2s;
                 }
-                
+
                 .close-btn:hover {
                     background: rgba(212, 175, 55, 0.2);
                     color: #fff;
@@ -74,8 +75,11 @@ export class StatsUI {
                     margin-bottom: 30px;
                     display: flex;
                     align-items: center;
+                    justify-content: space-between;
                     gap: 15px;
                 }
+
+                .header-left { display: flex; align-items: center; gap: 15px; }
 
                 .title {
                     font-size: 28px;
@@ -85,13 +89,15 @@ export class StatsUI {
                     text-transform: uppercase;
                 }
 
-                /* ==========================================
-                   ТРИ КОЛОНКИ (ELDEN RING STYLE)
-                   ========================================== */
+                .subtitle {
+                    font-size: 16px;
+                    color: #9e937d;
+                }
+
                 .stats-body {
                     display: flex;
                     flex: 1;
-                    gap: 50px; /* Відстань між колонками */
+                    gap: 50px;
                 }
 
                 .stats-col {
@@ -100,7 +106,6 @@ export class StatsUI {
                     flex-direction: column;
                 }
 
-                /* Заголовки секцій (напр. "Base Stats", "Attack Power") */
                 .section-title {
                     font-size: 16px;
                     color: #d4af37;
@@ -111,10 +116,9 @@ export class StatsUI {
                     align-items: center;
                     gap: 8px;
                 }
-                
+
                 .section-title:first-child { margin-top: 0; }
 
-                /* Рядки зі статами */
                 .stat-row {
                     display: flex;
                     justify-content: space-between;
@@ -124,196 +128,94 @@ export class StatsUI {
                     border-bottom: 1px solid transparent;
                 }
 
-                /* Ефект наведення (особливо для лівої колонки, де можна качати рівень) */
-                .stat-row.interactive:hover {
-                    background: rgba(212, 175, 55, 0.05);
-                    border-bottom: 1px solid rgba(212, 175, 55, 0.2);
-                    cursor: pointer;
-                }
-
                 .stat-label {
                     color: #9e937d;
                 }
 
-                .stat-values {
-                    display: flex;
-                    align-items: center;
-                    gap: 15px;
-                    font-family: monospace; /* Цифри краще читаються */
+                .stat-value {
+                    font-family: monospace;
                     font-size: 16px;
+                    color: #e0e0e0;
+                    min-width: 60px;
+                    text-align: right;
                 }
 
-                .val-current { color: #e0e0e0; min-width: 40px; text-align: right; }
-                .val-arrow { color: #5a4b2c; font-size: 14px; }
-                .val-new { color: #5c85d6; min-width: 40px; text-align: right; } /* Синій колір покращення як в ER */
-                
-                /* Виділення зміненого стату */
-                .val-new.changed { font-weight: bold; text-shadow: 0 0 5px rgba(92, 133, 214, 0.5); }
-
-                /* Блок кнопок внизу першої колонки */
-                .action-btn {
-                    margin-top: auto; /* Притискає кнопку до низу */
-                    padding: 12px;
-                    background: transparent;
-                    border: 1px solid #5a4b2c;
-                    color: #d4af37;
-                    font-family: inherit;
-                    font-size: 16px;
-                    letter-spacing: 2px;
-                    cursor: pointer;
-                    transition: 0.2s;
-                    text-transform: uppercase;
+                .exp-bar-wrap {
+                    height: 8px;
+                    background: rgba(255,255,255,0.08);
+                    border: 1px solid #4a3e23;
+                    margin-top: 6px;
+                    margin-bottom: 15px;
                 }
 
-                .action-btn:hover {
-                    background: rgba(212, 175, 55, 0.1);
-                    box-shadow: 0 0 10px rgba(212, 175, 55, 0.2);
+                .exp-bar-fill {
+                    height: 100%;
+                    background: linear-gradient(90deg, #5c85d6, #8fb2f0);
                 }
-
             </style>
-            
+
             <div class="stats-overlay">
                 <div class="stats-window">
                     <button class="close-btn" id="stats-close-btn">X</button>
 
                     <div class="header">
-                        <span style="font-size: 30px;">🩸</span>
-                        <h2 class="title">Підвищення рівня</h2>
+                        <div class="header-left">
+                            <span style="font-size: 30px;">🩸</span>
+                            <h2 class="title" id="stats-char-name">Характеристики</h2>
+                        </div>
+                        <span class="subtitle" id="stats-char-class"></span>
                     </div>
 
                     <div class="stats-body">
-                        
                         <!-- КОЛОНКА 1: Рівень та Атрибути -->
                         <div class="stats-col">
-                            <div class="stat-row" style="margin-bottom: 15px;">
+                            <div class="stat-row" style="margin-bottom: 5px;">
                                 <span class="stat-label" style="color: #e0e0e0;">Рівень</span>
-                                <div class="stat-values">
-                                    <span class="val-current">12</span>
-                                    <span class="val-arrow">→</span>
-                                    <span class="val-new changed">13</span>
-                                </div>
+                                <span class="stat-value" id="stat-level">1</span>
                             </div>
                             <div class="stat-row">
                                 <span class="stat-label">Досвід</span>
-                                <span class="val-current">1450</span>
+                                <span class="stat-value" id="stat-exp">0 / 0</span>
                             </div>
-                            <div class="stat-row" style="margin-bottom: 25px;">
-                                <span class="stat-label">Потрібно для рівня</span>
-                                <span class="val-current">2100</span>
-                            </div>
+                            <div class="exp-bar-wrap"><div class="exp-bar-fill" id="stat-exp-bar" style="width:0%"></div></div>
 
                             <div class="section-title">✨ Атрибути</div>
-                            
-                            <div class="stat-row interactive">
-                                <span class="stat-label">Життєва сила (VIT)</span>
-                                <div class="stat-values"><span class="val-current">15</span> <span class="val-arrow">→</span> <span class="val-new">15</span></div>
-                            </div>
-                            <div class="stat-row interactive">
-                                <span class="stat-label">Інтелект (INT)</span>
-                                <div class="stat-values"><span class="val-current">10</span> <span class="val-arrow">→</span> <span class="val-new">10</span></div>
-                            </div>
-                            <div class="stat-row interactive">
-                                <span class="stat-label">Витривалість (END)</span>
-                                <div class="stat-values"><span class="val-current">12</span> <span class="val-arrow">→</span> <span class="val-new">12</span></div>
-                            </div>
-                            <div class="stat-row interactive">
-                                <span class="stat-label">Сила (STR)</span>
-                                <div class="stat-values"><span class="val-current">16</span> <span class="val-arrow">→</span> <span class="val-new changed">17</span></div>
-                            </div>
-                            <div class="stat-row interactive">
-                                <span class="stat-label">Спритність (AGI)</span>
-                                <div class="stat-values"><span class="val-current">14</span> <span class="val-arrow">→</span> <span class="val-new">14</span></div>
-                            </div>
-                            <div class="stat-row interactive">
-                                <span class="stat-label">Віра (FAI)</span>
-                                <div class="stat-values"><span class="val-current">9</span> <span class="val-arrow">→</span> <span class="val-new">9</span></div>
-                            </div>
-
-                            <button class="action-btn">Підтвердити</button>
+                            <div class="stat-row"><span class="stat-label">Сила (STR)</span><span class="stat-value" id="stat-str">0</span></div>
+                            <div class="stat-row"><span class="stat-label">Спритність (AGI)</span><span class="stat-value" id="stat-agi">0</span></div>
+                            <div class="stat-row"><span class="stat-label">Життєва сила (VIT)</span><span class="stat-value" id="stat-vit">0</span></div>
+                            <div class="stat-row"><span class="stat-label">Витривалість (END)</span><span class="stat-value" id="stat-end">0</span></div>
+                            <div class="stat-row"><span class="stat-label">Дух (SPR)</span><span class="stat-value" id="stat-spr">0</span></div>
+                            <div class="stat-row"><span class="stat-label">Стійкість (RES)</span><span class="stat-value" id="stat-res">0</span></div>
+                            <div class="stat-row"><span class="stat-label">Віра (FAI)</span><span class="stat-value" id="stat-fai">0</span></div>
                         </div>
 
-                        <!-- КОЛОНКА 2: Базові параметри та Атака -->
+                        <!-- КОЛОНКА 2: Базові показники -->
                         <div class="stats-col">
                             <div class="section-title">⚱️ Базові показники</div>
-                            <div class="stat-row">
-                                <span class="stat-label">ОЗ (HP)</span>
-                                <div class="stat-values"><span class="val-current">450</span> <span class="val-arrow">→</span> <span class="val-new">450</span></div>
-                            </div>
-                            <div class="stat-row">
-                                <span class="stat-label">ОМ (MP)</span>
-                                <div class="stat-values"><span class="val-current">120</span> <span class="val-arrow">→</span> <span class="val-new">120</span></div>
-                            </div>
-                            <div class="stat-row">
-                                <span class="stat-label">Витривалість</span>
-                                <div class="stat-values"><span class="val-current">110</span> <span class="val-arrow">→</span> <span class="val-new">110</span></div>
-                            </div>
-                            <div class="stat-row" style="margin-top: 15px;">
-                                <span class="stat-label">Вантаж</span>
-                                <div class="stat-values"><span class="val-current">45.0</span> <span class="val-arrow">→</span> <span class="val-new">45.0</span></div>
-                            </div>
-                            <div class="stat-row">
-                                <span class="stat-label">Баланс</span>
-                                <div class="stat-values"><span class="val-current">15</span> <span class="val-arrow">→</span> <span class="val-new">15</span></div>
-                            </div>
+                            <div class="stat-row"><span class="stat-label">ОЗ (HP)</span><span class="stat-value" id="stat-hp">0 / 0</span></div>
+                            <div class="stat-row"><span class="stat-label">ОМ (MP)</span><span class="stat-value" id="stat-mp">0 / 0</span></div>
+                            <div class="stat-row"><span class="stat-label">Витривалість (стаміна)</span><span class="stat-value" id="stat-stamina">0 / 0</span></div>
 
                             <div class="section-title" style="margin-top: 40px;">🗡️ Сила атаки</div>
-                            <div class="stat-row">
-                                <span class="stat-label">Пр. зброя 1</span>
-                                <div class="stat-values"><span class="val-current">184</span> <span class="val-arrow">→</span> <span class="val-new changed">192</span></div>
-                            </div>
-                            <div class="stat-row">
-                                <span class="stat-label">Пр. зброя 2</span>
-                                <div class="stat-values"><span class="val-current">40</span> <span class="val-arrow">→</span> <span class="val-new">40</span></div>
-                            </div>
-                            <div class="stat-row">
-                                <span class="stat-label">Лів. зброя 1</span>
-                                <div class="stat-values"><span class="val-current">40</span> <span class="val-arrow">→</span> <span class="val-new">40</span></div>
-                            </div>
+                            <div class="stat-row"><span class="stat-label">Фізична атака</span><span class="stat-value" id="stat-phys-atk">0</span></div>
+                            <div class="stat-row"><span class="stat-label">Магічна атака</span><span class="stat-value" id="stat-mag-atk">0</span></div>
+                            <div class="stat-row"><span class="stat-label">Шанс кр. удару (фіз.)</span><span class="stat-value" id="stat-phys-crit-chance">0%</span></div>
+                            <div class="stat-row"><span class="stat-label">Кр. урон (фіз.)</span><span class="stat-value" id="stat-phys-crit-dmg">0%</span></div>
                         </div>
 
-                        <!-- КОЛОНКА 3: Захист та Опори -->
+                        <!-- КОЛОНКА 3: Захист -->
                         <div class="stats-col">
-                            <div class="section-title">🛡️ Захист / Поглинання</div>
-                            <div class="stat-row">
-                                <span class="stat-label">Фізичний</span>
-                                <div class="stat-values"><span class="val-current">19.1</span> <span class="val-arrow">→</span> <span class="val-new changed">21.5</span></div>
-                            </div>
-                            <div class="stat-row">
-                                <span class="stat-label">Ударний</span>
-                                <div class="stat-values"><span class="val-current">18.0</span> <span class="val-arrow">→</span> <span class="val-new">18.0</span></div>
-                            </div>
-                            <div class="stat-row">
-                                <span class="stat-label">Рублячий</span>
-                                <div class="stat-values"><span class="val-current">19.5</span> <span class="val-arrow">→</span> <span class="val-new">19.5</span></div>
-                            </div>
-                            <div class="stat-row">
-                                <span class="stat-label">Колючий</span>
-                                <div class="stat-values"><span class="val-current">19.1</span> <span class="val-arrow">→</span> <span class="val-new">19.1</span></div>
-                            </div>
-                            <div class="stat-row" style="margin-top: 10px;">
-                                <span class="stat-label">Магічний</span>
-                                <div class="stat-values"><span class="val-current">22.1</span> <span class="val-arrow">→</span> <span class="val-new">22.1</span></div>
-                            </div>
-                            <div class="stat-row">
-                                <span class="stat-label">Вогонь</span>
-                                <div class="stat-values"><span class="val-current">15.1</span> <span class="val-arrow">→</span> <span class="val-new">15.1</span></div>
-                            </div>
-                            <div class="stat-row">
-                                <span class="stat-label">Блискавка</span>
-                                <div class="stat-values"><span class="val-current">13.5</span> <span class="val-arrow">→</span> <span class="val-new">13.5</span></div>
-                            </div>
+                            <div class="section-title">🛡️ Захист</div>
+                            <div class="stat-row"><span class="stat-label">Фізичний захист</span><span class="stat-value" id="stat-phys-def">0</span></div>
+                            <div class="stat-row"><span class="stat-label">Магічний захист</span><span class="stat-value" id="stat-mag-def">0</span></div>
 
-                            <div class="section-title" style="margin-top: 20px;">💪 Опір організму</div>
-                            <div class="stat-row">
-                                <span class="stat-label">Імунітет (Отрута)</span>
-                                <div class="stat-values"><span class="val-current">226</span> <span class="val-arrow">→</span> <span class="val-new">226</span></div>
-                            </div>
-                            <div class="stat-row">
-                                <span class="stat-label">Стійкість (Кровотеча)</span>
-                                <div class="stat-values"><span class="val-current">140</span> <span class="val-arrow">→</span> <span class="val-new changed">142</span></div>
-                            </div>
+                            <div class="section-title" style="margin-top: 20px;">✦ Магія</div>
+                            <div class="stat-row"><span class="stat-label">Шанс кр. удару (маг.)</span><span class="stat-value" id="stat-mag-crit-chance">0%</span></div>
+                            <div class="stat-row"><span class="stat-label">Кр. урон (маг.)</span><span class="stat-value" id="stat-mag-crit-dmg">0%</span></div>
+
+                            <div class="section-title" style="margin-top: 20px;">⚔️ Спорядження</div>
+                            <div class="stat-row"><span class="stat-label">Рівень екіпіровки</span><span class="stat-value" id="stat-gear">0</span></div>
                         </div>
-
                     </div>
                 </div>
             </div>
@@ -321,7 +223,6 @@ export class StatsUI {
 
         document.body.appendChild(this.container);
 
-        // Обробник для кнопки закриття
         const closeBtn = document.getElementById('stats-close-btn');
         if (closeBtn) {
             closeBtn.onclick = () => {
@@ -332,8 +233,54 @@ export class StatsUI {
         }
     }
 
-    public show(onClose: () => void) {
+    /** Заповнює вікно реальними даними обраного персонажа. */
+    private render(stats: CharacterStats) {
+        if (!this.container) return;
+
+        const setText = (id: string, value: string) => {
+            const el = this.container!.querySelector(`#${id}`);
+            if (el) el.textContent = value;
+        };
+
+        setText('stats-char-name', stats.name);
+        setText('stats-char-class', stats.charClass);
+
+        setText('stat-level', String(stats.level));
+        setText('stat-exp', `${Math.floor(stats.currentExp)} / ${stats.maxExp}`);
+        const expBar = this.container.querySelector('#stat-exp-bar') as HTMLDivElement | null;
+        if (expBar) {
+            const pct = Math.min(100, (stats.currentExp / stats.maxExp) * 100);
+            expBar.style.width = `${pct}%`;
+        }
+
+        setText('stat-str', String(stats.strength));
+        setText('stat-agi', String(stats.agility));
+        setText('stat-vit', String(stats.health));
+        setText('stat-end', String(stats.endurance));
+        setText('stat-spr', String(stats.spirit));
+        setText('stat-res', String(stats.resistance));
+        setText('stat-fai', String(stats.faith));
+
+        setText('stat-hp', `${Math.round(stats.currentHp)} / ${stats.maxHp}`);
+        setText('stat-mp', `${Math.round(stats.currentMp)} / ${stats.maxMp}`);
+        setText('stat-stamina', `${Math.round(stats.currentStamina)} / ${stats.maxStamina}`);
+
+        setText('stat-phys-atk', String(Math.round(stats.physAttack)));
+        setText('stat-mag-atk', String(Math.round(stats.magAttack)));
+        setText('stat-phys-crit-chance', `${stats.physCritChance.toFixed(1)}%`);
+        setText('stat-phys-crit-dmg', `${stats.physCritDamage.toFixed(0)}%`);
+
+        setText('stat-phys-def', String(Math.round(stats.physDefense)));
+        setText('stat-mag-def', String(Math.round(stats.magDefense)));
+        setText('stat-mag-crit-chance', `${stats.magCritChance.toFixed(1)}%`);
+        setText('stat-mag-crit-dmg', `${stats.magCritDamage.toFixed(0)}%`);
+
+        setText('stat-gear', String(stats.gearLevel));
+    }
+
+    public show(stats: CharacterStats, onClose: () => void) {
         if (!this.container) this.init();
+        this.render(stats);
         this.onCloseCallback = onClose;
         this.container!.style.display = 'block';
         this.isVisible = true;

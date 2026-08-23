@@ -1,4 +1,5 @@
-// src/ui/screens/InventoryUI.ts
+// src/screens/InventoryUI.ts
+import { Player } from "../entities/player/Player";
 
 export class InventoryUI {
     public isVisible: boolean = false;
@@ -310,7 +311,7 @@ export class InventoryUI {
                                 <div class="slot slot-head">🪖</div>
                                 <div class="slot slot-amulet"><span class="empty-mark">Амулет</span></div>
                                 
-                                <div class="slot slot-weapon-l active">🗡️</div>
+                                <div class="slot slot-weapon-l active" id="slot-main-weapon">🗡️</div>
                                 <div class="slot slot-chest">🛡️</div>
                                 <div class="slot slot-weapon-r"><span class="empty-mark">Щит</span></div>
                                 
@@ -322,46 +323,37 @@ export class InventoryUI {
 
                         <!-- 2. РЮКЗАК (Сітка) -->
                         <div class="inventory-grid-panel">
-                            <div class="column-title">Рюкзак (12/30)</div>
-                            <div class="grid" id="player-inventory-grid">
-                                <div class="slot">🍎</div>
-                                <div class="slot">🧪</div>
-                                <div class="slot">📜</div>
-                                <div class="slot">🗝️</div>
-                                <div class="slot">🗡️</div>
-                            </div>
+                            <div class="column-title" id="backpack-title">Рюкзак (0/30)</div>
+                            <div class="grid" id="player-inventory-grid"></div>
                         </div>
 
                         <!-- 3. ДЕТАЛІ ПРЕДМЕТА -->
                         <div class="details-panel">
-                            <h3 class="item-name">Іржавий Меч Забуття</h3>
-                            <div class="item-type">Прямий меч / Вага: 3.5</div>
-                            
+                            <h3 class="item-name" id="item-name">—</h3>
+                            <div class="item-type" id="item-type">Немає екіпірованої зброї</div>
+
                             <div class="stats-grid">
                                 <div class="stat-box">
-                                    <span class="stat-label">Фіз. Атака</span>
-                                    <span class="stat-value">45 <span class="bonus">+ 12</span></span>
+                                    <span class="stat-label">Урон</span>
+                                    <span class="stat-value" id="item-damage">0</span>
                                 </div>
                                 <div class="stat-box">
-                                    <span class="stat-label">Маг. Атака</span>
-                                    <span class="stat-value">0</span>
+                                    <span class="stat-label">Швидкість атаки</span>
+                                    <span class="stat-value" id="item-speed">0 мс</span>
                                 </div>
                                 <div class="stat-box">
-                                    <span class="stat-label">Вимоги (Сил)</span>
-                                    <span class="stat-value">12</span>
+                                    <span class="stat-label">Дальність</span>
+                                    <span class="stat-value" id="item-range">0.0</span>
                                 </div>
                                 <div class="stat-box">
-                                    <span class="stat-label">Міцність</span>
-                                    <span class="stat-value">25 / 40</span>
+                                    <span class="stat-label">Витрата витривалості</span>
+                                    <span class="stat-value" id="item-stamina">0</span>
                                 </div>
                             </div>
 
-                            <div class="item-lore">
-                                Цей клинок колись належав лицарю, що відправився у Глибини в пошуках відповідей. Час і сирість з'їли метал, але на лезі все ще можна помітити ледь помітні рунічні гравіювання. <br><br>
-                                Зброя погано піддається заточуванню, проте її вага дозволяє пробивати легку броню здичавілих мерців.
+                            <div class="item-lore" id="item-lore">
+                                Наразі в грі немає системи предметів для збору — рюкзак і слоти броні є заготовкою під майбутній розвиток. Показана лише реально екіпірована зброя гравця.
                             </div>
-
-                            <button class="action-btn">Зняти зброю</button>
                         </div>
 
                     </div>
@@ -381,10 +373,12 @@ export class InventoryUI {
             };
         }
 
-        // Генеруємо порожні слоти для сітки
-        const playerGrid = document.getElementById('player-inventory-grid');
+        // Генеруємо порожні слоти рюкзака.
+        // Системи предметів/лута в грі поки немає, тож слоти чесно лишаються пустими,
+        // а не заповнюються вигаданими іконками.
+        const playerGrid = this.container.querySelector('#player-inventory-grid');
         if (playerGrid) {
-            for (let i = 0; i < 25; i++) {
+            for (let i = 0; i < 30; i++) {
                 const cell = document.createElement('div');
                 cell.className = 'slot';
                 playerGrid.appendChild(cell);
@@ -392,8 +386,40 @@ export class InventoryUI {
         }
     }
 
-    public show(onClose: () => void) {
+    /** Заповнює панель екіпіровки реальними даними гравця. */
+    private render(player: Player) {
+        if (!this.container) return;
+
+        const setText = (id: string, value: string) => {
+            const el = this.container!.querySelector(`#${id}`);
+            if (el) el.textContent = value;
+        };
+
+        const weapon = player.equipment?.currentMainHand ?? null;
+        const weaponSlot = this.container.querySelector('#slot-main-weapon');
+
+        if (weapon) {
+            if (weaponSlot) weaponSlot.textContent = "🗡️";
+            setText('item-name', weapon.stats.name);
+            setText('item-type', weapon.stats.type);
+            setText('item-damage', String(weapon.stats.damage));
+            setText('item-speed', `${weapon.stats.attackSpeed} мс`);
+            setText('item-range', weapon.stats.range.toFixed(2));
+            setText('item-stamina', String(weapon.stats.staminaCost));
+        } else {
+            if (weaponSlot) weaponSlot.innerHTML = '<span class="empty-mark">Зброя</span>';
+            setText('item-name', '—');
+            setText('item-type', 'Немає екіпірованої зброї');
+            setText('item-damage', '0');
+            setText('item-speed', '0 мс');
+            setText('item-range', '0.0');
+            setText('item-stamina', '0');
+        }
+    }
+
+    public show(player: Player, onClose: () => void) {
         if (!this.container) this.init();
+        this.render(player);
         this.onCloseCallback = onClose;
         this.container!.style.display = 'block';
         this.isVisible = true;

@@ -20,6 +20,8 @@ import { CharacterStats } from "../entities/base/CharacterStats";
 import { PauseMenu } from "../screens/PauseMenu";
 import { InventoryUI } from "../screens/InventoryUI"; // Імпорт нового UI
 import { StatsUI } from "../screens/StatsUI";
+import { SaveManager } from "./SaveManager";
+import { StateMachine, type GameState } from "../fsm/StateMachine";
 
 export class Game {
     private engine: Engine;
@@ -32,10 +34,14 @@ export class Game {
 
     private enemies: Enemy[] = [];
     private currentTarget: Enemy | null = null;
-    private hasHitThisAttack = false;
     public navPlugin!: RecastJSPlugin;
 
     private myCharacters: CharacterStats[] = [];
+
+    // Керування потоком гри (INTRO -> MAIN_MENU -> CHARACTER_SELECT -> GAMEPLAY)
+    private stateMachine: StateMachine;
+    private menuManager!: MenuManager;
+    private pendingCharacter: CharacterStats | null = null;
 
     // Пауза та Інтерфейси
     public isPaused: boolean = false;
@@ -51,6 +57,16 @@ export class Game {
         this.inputManager = new InputManager();
         AssetManager.init(this.scene);
 
+        this.stateMachine = new StateMachine((newState) => this.onGameStateChange(newState));
+
+        // Завантажуємо збережених персонажів (якщо вони є) з localStorage
+        this.myCharacters = SaveManager.loadCharacters();
+
+        // Зберігаємо прогрес перед закриттям/перезавантаженням сторінки
+        window.addEventListener("beforeunload", () => {
+            SaveManager.saveCharacters(this.myCharacters);
+        });
+
         new ArcRotateCamera("MenuCamera", Math.PI / 2, Math.PI / 2.5, 6, Vector3.Zero(), this.scene);
         const menuLight = new HemisphericLight("MenuLight", new Vector3(0, 1, 0), this.scene);
         menuLight.intensity = 1.2;
@@ -60,7 +76,9 @@ export class Game {
         });
 
         this.preloadAssets().then(() => {
-            this.startMenuFlow();
+            // StateMachine стартує вже в стані 'INTRO', тому викликаємо обробник
+            // напряму — setState('INTRO') був би холостим (те саме значення = no-op).
+            this.onGameStateChange(this.stateMachine.currentState);
         });
     }
 
@@ -71,17 +89,37 @@ export class Game {
         await AssetManager.loadAsset("Mannequin", "/models/", "Mannequin_F.glb");
     }
 
-    private startMenuFlow() {
-        const menuManager = new MenuManager();
+    /** Єдина точка, що реагує на переходи глобального стану гри. */
+    private onGameStateChange(state: GameState): void {
+        switch (state) {
+            case 'INTRO':
+                this.menuManager = new MenuManager();
+                this.menuManager.showIntro(() => {
+                    this.stateMachine.setState('MAIN_MENU');
+                });
+                break;
 
-        menuManager.showIntro(() => {
-            menuManager.showMainMenu(() => {
+            case 'MAIN_MENU':
+                this.menuManager.showMainMenu(() => {
+                    this.stateMachine.setState('CHARACTER_SELECT');
+                });
+                break;
+
+            case 'CHARACTER_SELECT': {
                 const charScreen = new CharacterSelectScreen(this.scene, (selectedChar) => {
-                    this.startGameplay(selectedChar);
+                    this.pendingCharacter = selectedChar;
+                    this.stateMachine.setState('GAMEPLAY');
                 });
                 charScreen.init(this.myCharacters);
-            });
-        });
+                break;
+            }
+
+            case 'GAMEPLAY':
+                if (this.pendingCharacter) {
+                    this.startGameplay(this.pendingCharacter);
+                }
+                break;
+        }
     }
 
     private async startGameplay(selectedCharacter: CharacterStats) {
@@ -147,6 +185,7 @@ export class Game {
 
         if (this.isPaused) {
             this.engine.exitPointerlock();
+            SaveManager.saveCharacters(this.myCharacters);
             this.pauseMenu.show(
                 () => this.togglePause(), // Відновити
                 () => this.toggleInventory(), // Інвентар
@@ -164,7 +203,7 @@ export class Game {
             this.togglePause(); // Повертаємось у меню паузи
         } else {
             this.pauseMenu.hide();
-            this.statsUI.show(() => {
+            this.statsUI.show(this.player.stats, () => {
                 this.toggleStats();
             });
             this.isPaused = true;
@@ -181,7 +220,7 @@ export class Game {
 
         } else {
             // Відкриваємо інвентар
-            this.inventoryUI.show(() => {
+            this.inventoryUI.show(this.player, () => {
                 // Цей код виконається, коли гравець натисне кнопку "X" в інвентарі
                 this.toggleInventory();
 
@@ -223,6 +262,7 @@ export class Game {
 
         EventManager.on("level_up", (newLevel: number) => {
             this.ui.showLevelUp(newLevel);
+            SaveManager.saveCharacters(this.myCharacters);
         });
     }
 
@@ -327,8 +367,6 @@ export class Game {
     }
 
     private startLoop() {
-        let lastStep = -1;
-
         this.scene.onBeforeRenderObservable.add(() => {
             if (this.isPaused) return;
 
@@ -342,39 +380,15 @@ export class Game {
                 enemy.update(this.player, deltaTime);
             }
 
-            if (this.player.isAttacking) {
-                if (lastStep !== this.player.comboStep) {
-                    this.hasHitThisAttack = false;
-                    lastStep = this.player.comboStep;
-                }
-
-                for (const enemy of this.enemies) {
-                    if (!enemy.isDead && !this.hasHitThisAttack) {
-                        if (this.player.weapon.mesh.intersectsMesh(enemy.mesh, true)) {
-                            this.hasHitThisAttack = true;
-
-                            enemy.takeDamage(
-                                this.player.weapon.stats.damage,
-                                this.player.weapon.stats.name
-                            );
-
-                            if (enemy.currentHp <= 0 && !enemy.isDead) {
-                                enemy.isDead = true;
-                                this.player.stats.addExp(enemy.expReward);
-
-                                if (this.currentTarget === enemy) {
-                                    this.currentTarget.setTargeted(false);
-                                    this.currentTarget = null;
-                                    this.player.isTargeting = false;
-                                    this.cameraManager.setLockTarget(null);
-                                }
-                            }
-                        }
-                    }
-                }
-            } else {
-                this.hasHitThisAttack = false;
-                lastStep = -1;
+            // Реальне нанесення урону від гравця обробляється в Player.traceSwordArc()
+            // (промінь від основи меча до кінчика, з дедублікацією ударів через hitTargets).
+            // Тут ми лише стежимо, чи не помер наш заблокований (targeted) ворог,
+            // щоб вчасно зняти замок камери та скинути прицілювання.
+            if (this.currentTarget && this.currentTarget.isDead) {
+                this.currentTarget.setTargeted(false);
+                this.currentTarget = null;
+                this.player.isTargeting = false;
+                this.cameraManager.setLockTarget(null);
             }
 
             const lava = this.scene.getMeshByName("LavaZone");
